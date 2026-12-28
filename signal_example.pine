@@ -1,0 +1,27 @@
+//@version=5
+// Example only (EMA cross), to show the alert format. It is not a tested strategy.
+indicator("Telegram signal example", overlay = true)
+
+secret = input.string("", "Webhook secret")
+atrSl  = input.float(1.5, "Stop loss (ATR multiple)", minval = 0.1)
+rr     = input.float(2.0, "Reward/risk", minval = 0.1)
+
+fast = ta.ema(close, 9)
+slow = ta.ema(close, 21)
+risk = ta.atr(14) * atrSl
+
+send(side, sl, tp) =>
+    msg = '{"secret":"' + secret + '","symbol":"' + syminfo.ticker + '","side":"' + side +
+         '","timeframe":"' + timeframe.period + '","time":"' + str.format_time(time_close, "yyyy-MM-dd HH:mm 'UTC'", "UTC") +
+         '","entry":"' + str.tostring(close, format.mintick) + '","sl":"' + str.tostring(sl, format.mintick) +
+         '","tp":"' + str.tostring(tp, format.mintick) + '"}'
+    alert(msg, alert.freq_once_per_bar_close)
+
+// barstate.isconfirmed: signal only on closed candles, so it cannot vanish later.
+if barstate.isconfirmed and ta.crossover(fast, slow)
+    send("BUY", close - risk, close + risk * rr)
+if barstate.isconfirmed and ta.crossunder(fast, slow)
+    send("SELL", close + risk, close - risk * rr)
+
+plot(fast)
+plot(slow, color = color.orange)
